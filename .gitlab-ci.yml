@@ -19,40 +19,73 @@ deploy-pages:
     - npm config set cache "$CI_PROJECT_DIR/.npm"
     - npm install --no-audit --no-fund
     - npm run validate:catalog
-    - npm run typecheck
     - npm run export:catalog
-
-    # GitLab Pages ne sert que des fichiers statiques.
-    - rm -rf apps/web/app/api apps/web/app/mcp
-
     - |
-      if [ -z "${NEXT_BASE_PATH+x}" ]; then
-        if [ -n "${CI_PAGES_URL:-}" ]; then
-          export NEXT_BASE_PATH="$(node -e 'const p = new URL(process.env.CI_PAGES_URL).pathname.replace(/\/+$/, ""); process.stdout.write(p === "/" ? "" : p)')"
-        else
-          export NEXT_BASE_PATH=""
-        fi
-      fi
+      set -eu
 
-      if [ -n "${CI_PAGES_URL:-}" ]; then
-        export NEXT_PUBLIC_SITE_URL="${NEXT_PUBLIC_SITE_URL:-$CI_PAGES_URL}"
+      # Résoudre l'URL et le sous-chemin de GitLab Pages.
+      if [ -z "${NEXT_BASE_PATH:-}" ] && [ -n "${CI_PAGES_URL:-}" ]; then
+        NEXT_BASE_PATH="$(node -e 'const p = new URL(process.env.CI_PAGES_URL).pathname.replace(/\/+$/, ""); process.stdout.write(p === "/" ? "" : p)')"
       fi
+      export NEXT_BASE_PATH="${NEXT_BASE_PATH:-}"
 
-      echo "NEXT_BASE_PATH='${NEXT_BASE_PATH}'"
-      echo "NEXT_PUBLIC_SITE_URL='${NEXT_PUBLIC_SITE_URL:-non défini}'"
+      SITE_URL="${NEXT_PUBLIC_SITE_URL:-${CI_PAGES_URL:-}}"
+      if [ -z "$SITE_URL" ]; then
+        echo "ERREUR: CI_PAGES_URL est absent. Définir NEXT_PUBLIC_SITE_URL dans Settings > CI/CD > Variables."
+        exit 1
+      fi
+      SITE_URL="${SITE_URL%/}"
+      export NEXT_PUBLIC_SITE_URL="$SITE_URL"
+
+      echo "NEXT_BASE_PATH='$NEXT_BASE_PATH'"
+      echo "NEXT_PUBLIC_SITE_URL='$NEXT_PUBLIC_SITE_URL'"
+
+      # Les API et le endpoint MCP HTTP ne peuvent pas fonctionner sur GitLab Pages.
+      # Le package MCP local reste dans packages/mcp et n'est pas supprimé.
+      echo "Suppression des Route Handlers serveur non compatibles avec Pages..."
+      if [ -d apps/web/app/api ]; then
+        find apps/web/app/api -type f -print
+      fi
+      rm -rf apps/web/app/api apps/web/app/mcp
+      test ! -d apps/web/app/api
+      test ! -d apps/web/app/mcp
+
+      # Publier robots.txt et sitemap.xml comme fichiers statiques.
+      # Cela évite de générer des Route Handlers Metadata au runtime.
+      rm -f apps/web/app/robots.ts apps/web/app/sitemap.ts
+      mkdir -p apps/web/public
+      cat > apps/web/public/robots.txt <<ROBOTS
+      User-agent: *
+      Allow: /
+      Sitemap: ${SITE_URL}/sitemap.xml
+      ROBOTS
+      cat > apps/web/public/sitemap.xml <<SITEMAP
+      <?xml version="1.0" encoding="UTF-8"?>
+      <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+        <url><loc>${SITE_URL}/</loc></url>
+        <url><loc>${SITE_URL}/mcp-guide/</loc></url>
+      </urlset>
+      SITEMAP
+
+      # Écarter tout cache de build qui pourrait contenir d'anciennes routes.
+      rm -rf apps/web/.next apps/web/out public
+
+      # Vérifier les types, puis générer l'export statique.
+      npm run typecheck
       npm run build -w @museum/web
 
-    - test -s apps/web/out/index.html
-    - test -s apps/web/out/robots.txt
-    - test -s apps/web/out/sitemap.xml
-    - rm -rf public
-    - mkdir -p public
-    - cp -R apps/web/out/. public/
-    - test -s public/index.html
-    - test -s public/data/inventions.json
-    - test -s public/robots.txt
-    - test -s public/sitemap.xml
-    - echo "Publication prête : $(find public -type f | wc -l) fichiers."
+      test -s apps/web/out/index.html
+      test -s apps/web/out/robots.txt
+      test -s apps/web/out/sitemap.xml
+      test -s apps/web/out/data/inventions.json
+
+      mkdir -p public
+      cp -R apps/web/out/. public/
+      test -s public/index.html
+      test -s public/robots.txt
+      test -s public/sitemap.xml
+      test -s public/data/inventions.json
+      echo "Publication prête : $(find public -type f | wc -l) fichiers."
 
   pages:
     publish: public

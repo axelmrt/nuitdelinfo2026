@@ -2,10 +2,13 @@
   "name": "@museum/web",
   "version": "1.0.0",
   "private": true,
-  "scripts": { "dev": "next dev", "build": "next build", "start": "next start", "lint": "tsc --noEmit" },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "lint": "tsc --noEmit"
+  },
   "dependencies": {
     "@museum/catalog": "*",
-    "@museum/mcp": "*",
     "next": "^16.5.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"

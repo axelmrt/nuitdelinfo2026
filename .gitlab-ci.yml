@@ -1,10 +1,41 @@
-pages:
-    stage: deploy
-    script:
-    - echo "Publication de la page"
-    image: alpine
-    artifacts:
-        paths:
-         - public
-    rules:
-     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+stages:
+  - deploy
+
+# GitLab Pages publie uniquement des fichiers statiques.
+# La configuration Next.js lit CI_PAGES_URL pour régler automatiquement le basePath.
+deploy-pages:
+  stage: deploy
+  image: node:24-alpine
+  cache:
+    key: npm-${CI_COMMIT_REF_SLUG}
+    paths:
+      - .npm/
+  script:
+    - npm config set cache "$CI_PROJECT_DIR/.npm"
+    - npm install --no-audit --no-fund
+    - npm run validate:catalog
+    - npm run typecheck
+    - npm run export:catalog
+    - |
+      # Le domaine Pages unique utilise généralement la racine (/).
+      # Les anciennes URL Pages peuvent inclure /groupe/projet :
+      # on reprend alors automatiquement le chemin retourné par GitLab.
+      if [ -z "${NEXT_BASE_PATH+x}" ]; then
+        export NEXT_BASE_PATH="$(node -e 'const p = new URL(process.env.CI_PAGES_URL).pathname.replace(/\/+$/, ""); process.stdout.write(p === "/" ? "" : p)')"
+      fi
+      export NEXT_PUBLIC_SITE_URL="${NEXT_PUBLIC_SITE_URL:-$CI_PAGES_URL}"
+      npm run build -w @museum/web
+      test -s apps/web/out/index.html
+      rm -rf public
+      mkdir -p public
+      cp -R apps/web/out/. public/
+      test -s public/index.html
+  pages:
+    publish: public
+  artifacts:
+    paths:
+      - public
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+  environment:
+    name: production

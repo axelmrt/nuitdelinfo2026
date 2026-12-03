@@ -1,23 +1,21 @@
 # Musée des Inventions — 2006 à 2046
 
-Un musée numérique francophone consacré aux grandes innovations de 2006 à 2026 et aux scénarios technologiques possibles jusqu'en 2046. Le dépôt contient le site, le catalogue documentaire, une API JSON et un serveur MCP en deux modes : distant (Streamable HTTP) et local (STDIO).
+Musée numérique francophone consacré aux grandes innovations de 2006 à 2026 et aux scénarios technologiques possibles jusqu'en 2046. Le dépôt contient le site statique, le catalogue documentaire et un serveur MCP local (STDIO).
 
-> Le catalogue fourni est une première collection éditoriale structurée, et non une encyclopédie exhaustive. Les scénarios 2027–2046 sont explicitement présentés comme des hypothèses : les sources associées documentent les recherches précurseurs, pas les dates futures proposées.
+> Important : GitLab Pages héberge des fichiers statiques. Le site publié fonctionne sans serveur Node.js. Le MCP distant Streamable HTTP et les API dynamiques ne peuvent pas être exécutés par GitLab Pages. Pour un endpoint MCP distant, il faudra héberger séparément le processus MCP sur une plateforme compatible Node.js ou conteneurs.
 
 ## Contenu
 
-- **Site web** — Next.js App Router, expérience sombre de musée, galeries, recherche, filtres, fiches détaillées, comparateur de trois pièces, frise interactive, visites guidées par thèmes, quiz et espace de connexion IA.
-- **Catalogue unique** — 33 fiches structurées dans `packages/catalog/src/index.ts` (historique et prospective), partagées entre le site, l'API et le serveur MCP.
-- **API publique en lecture seule** — `/api/inventions`, `/api/inventions/:id` et `/api/search`.
-- **MCP distant** — endpoint Streamable HTTP à `/mcp`, intégré au serveur Next.js.
+- **Site web statique** — Next.js App Router exporté en HTML/CSS/JavaScript : galeries, recherche locale, filtres, fiches, comparateur, frise interactive, visites guidées, quiz et documentation IA.
+- **Catalogue unique** — 33 fiches structurées dans `packages/catalog/src/index.ts`.
+- **Catalogue JSON public** — généré dans `apps/web/public/data/inventions.json`, consultable à `/data/inventions.json`.
 - **MCP local** — serveur STDIO démarré par `npm run mcp:stdio`.
-- **Documentation** — page `/mcp-guide` et guide de configuration ci-dessous.
+- **Documentation** — page `/mcp-guide/` expliquant le catalogue public et la connexion MCP locale.
 
 ## Prérequis
 
-- Node.js **20.9 ou supérieur** (Node.js 22 ou 24 recommandé).
-- npm récent.
-- Accès Internet pendant l'installation des dépendances.
+- Node.js 20.9 ou supérieur (Node.js 22 ou 24 recommandé).
+- npm.
 
 ## Démarrage local
 
@@ -28,20 +26,65 @@ npm install
 npm run dev
 ```
 
-Ouvrir ensuite `http://localhost:3000`.
+Ouvrir `http://localhost:3000`.
 
 Commandes utiles :
 
 ```bash
-npm run build       # compile le site Next.js
-npm run start       # démarre le site compilé
-npm run mcp:stdio   # démarre le serveur MCP local (STDIO)
 npm run validate:catalog  # vérifie le catalogue
+npm run typecheck         # vérifie les types TypeScript
+npm run export:catalog    # génère le JSON statique
+npm run build -w @museum/web  # génère l'export statique Next.js dans apps/web/out
+npm run mcp:stdio         # démarre le serveur MCP local
 ```
 
-## Connecter un client MCP en local (STDIO)
+## Déploiement GitLab Pages
 
-Le serveur local est utile pour un client qui sait démarrer un processus sur la même machine. Il ne nécessite aucun port réseau.
+Le dépôt contient un `.gitlab-ci.yml` qui :
+
+1. installe les dépendances ;
+2. vérifie le catalogue et les types ;
+3. génère `apps/web/public/data/inventions.json` ;
+4. construit Next.js en mode `output: export` ;
+5. copie le dossier `apps/web/out/` dans `public/` ;
+6. publie `public/` avec GitLab Pages lorsque la branche par défaut est mise à jour.
+
+### Réglages GitLab
+
+1. Dans **Settings → General → Visibility, project features, permissions**, activez **Pages** si ce n'est pas déjà fait.
+2. Vérifiez qu'un GitLab Runner est disponible pour le projet.
+3. Ajoutez le fichier `.gitlab-ci.yml` à la racine et poussez sur la branche par défaut.
+4. Consultez **Deploy → Pages** pour obtenir l'URL publique.
+
+Le pipeline déduit automatiquement le sous-chemin de `CI_PAGES_URL`. Cela fonctionne aussi bien lorsque GitLab sert le site à la racine d'un domaine Pages unique que lorsqu'il utilise un chemin de projet.
+
+Variables facultatives dans **Settings → CI/CD → Variables** :
+
+- `NEXT_BASE_PATH` : pour forcer manuellement le préfixe d'URL, par exemple `/mon-projet`. Laisser non défini pour utiliser le chemin déduit de `CI_PAGES_URL`.
+- `NEXT_PUBLIC_SITE_URL` : URL canonique publique personnalisée (utile si un domaine personnalisé est configuré). Si absente, le pipeline utilise `CI_PAGES_URL`.
+
+GitLab Pages doit recevoir un fichier `index.html` à la racine du dossier publié. Le pipeline vérifie sa présence avant de publier.
+
+## Accès aux données et à l'IA
+
+### Catalogue public
+
+Après publication :
+
+```text
+https://VOTRE-SITE-PAGES/data/inventions.json
+```
+
+Ce fichier est un instantané statique du catalogue au moment du build. Les recherches et filtres du site s'exécutent côté navigateur à partir des données intégrées dans l'application.
+
+### Serveur MCP local (STDIO)
+
+Le serveur MCP peut être utilisé par un client qui lance un processus local sur la même machine :
+
+```bash
+npm install
+npm run mcp:stdio
+```
 
 Exemple de configuration générique :
 
@@ -61,126 +104,37 @@ Exemple de configuration générique :
 }
 ```
 
-Le chemin doit pointer vers la racine de ce dépôt, après `npm install`. Les paramètres exacts de configuration peuvent varier selon le client MCP.
+### MCP distant Streamable HTTP
 
-**Important :** le protocole utilise STDOUT. Le serveur envoie ses journaux sur STDERR afin de ne pas corrompre les messages JSON-RPC.
+GitLab Pages ne peut pas héberger `/mcp` : ce endpoint doit rester dans un processus serveur Node.js actif. Le code du serveur MCP et ses outils sont conservés dans `packages/mcp/`, mais son déploiement distant nécessite une cible d'hébergement supplémentaire. Ne configurez pas un client distant avec l'URL GitLab Pages en supposant qu'elle fournisse un endpoint MCP.
 
-## Connecter un client MCP distant (Streamable HTTP)
+## Outils MCP locaux
 
-Le site expose son serveur MCP à :
+- `search_inventions` — recherche par texte, galerie et période ;
+- `get_invention` — lit une fiche complète ;
+- `list_inventions` — liste filtrée et paginée ;
+- `get_timeline` — parcourt la chronologie ;
+- `compare_inventions` — compare deux ou trois inventions ;
+- `list_categories` — liste les galeries ;
+- `get_sources` — retourne les références ;
+- `explore_future` — parcourt les scénarios prospectifs ;
+- `create_museum_tour` — compose un parcours de visite.
 
-```text
-https://VOTRE-DOMAINE/mcp
-```
+Les outils MCP sont en lecture seule.
 
-L'endpoint utilise le transport Streamable HTTP du SDK MCP TypeScript v2. Les clients doivent supporter le transport HTTP MCP correspondant. Cette route ne donne pas un accès navigateur pilotable : elle expose les données et les outils MCP. Pour un agent qui doit cliquer et naviguer visuellement sur les pages, ajouter un navigateur automatisé tel que Playwright dans le client ou dans une couche d'agent séparée.
-
-### Protection par jeton
-
-Par défaut, le catalogue MCP est en lecture seule et peut être public. Pour exiger une authentification Bearer, définissez la variable d'environnement `MCP_API_TOKEN` sur le déploiement et utilisez le même jeton dans le client :
-
-```text
-Authorization: Bearer VOTRE_JETON_LONG_ALEATOIRE
-```
-
-Ne placez jamais le jeton dans le code source, une variable `NEXT_PUBLIC_*`, ni dans le navigateur. Pour un usage public en production, ajoutez également une limitation de débit et une surveillance de disponibilité au niveau de l'hébergeur ou du reverse proxy.
-
-## Outils MCP exposés
-
-Tous les outils ci-dessous sont annotés en lecture seule :
-
-| Outil | Fonction |
-|---|---|
-| `search_inventions` | Recherche par texte, galerie et période ; projections facultatives |
-| `get_invention` | Lit une fiche complète par identifiant stable |
-| `list_inventions` | Liste filtrée et paginée |
-| `get_timeline` | Parcourt les jalons historiques et prospectifs |
-| `compare_inventions` | Compare deux ou trois inventions |
-| `list_categories` | Liste les galeries et leur volume |
-| `get_sources` | Renvoie les références associées à une fiche ou au catalogue |
-| `explore_future` | Parcourt les scénarios 2027–2046 |
-| `create_museum_tour` | Compose un parcours de visite guidée |
-
-### Ressources MCP
-
-- `museum://catalogue` — catalogue JSON complet.
-- `museum://inventions/{id}` — fiche individuelle au format Markdown.
-
-### Prompts MCP
-
-- `visite-guidee` — prépare une visite thématique, adaptée à un niveau et à une durée.
-- `analyse-critique-invention` — organise une analyse critique d'une pièce du catalogue.
-
-## API HTTP
-
-- `GET /api/inventions` — catalogue intégral.
-- `GET /api/inventions/transformer-architecture` — fiche individuelle.
-- `GET /api/search?q=protéine&future=true` — recherche textuelle et filtres.
-
-Paramètres de recherche :
-
-- `q` : texte libre ;
-- `category` : nom exact d'une galerie ;
-- `from` et `to` : bornes d'années entre 2006 et 2046 ;
-- `future=true` : inclut les scénarios prospectifs.
-
-## Déploiement
-
-### Hébergeur Node.js ou plateforme compatible Next.js
-
-1. Pousser le dépôt sur GitHub ou un autre dépôt Git.
-2. Créer un projet Next.js avec la racine du dépôt comme répertoire du projet.
-3. Utiliser `npm install` et `npm run build`.
-4. Définir `NEXT_PUBLIC_SITE_URL=https://votre-domaine.fr`.
-5. Définir `MCP_API_TOKEN` si l'accès MCP doit être protégé.
-6. Déployer l'application Node.js. L'endpoint MCP distant sera `https://votre-domaine.fr/mcp`.
-
-### Docker
-
-```bash
-docker build --build-arg NEXT_PUBLIC_SITE_URL=https://votre-domaine.fr -t inventions-museum .
-docker run --rm -p 3000:3000 \
-  -e MCP_API_TOKEN='un-jeton-long-et-aleatoire' \
-  inventions-museum
-```
-
-Le mode STDIO local n'est pas démarré dans le conteneur web par défaut. Il doit être lancé séparément par le client local qui le consomme. `NEXT_PUBLIC_SITE_URL` est une variable injectée à la compilation ; fournissez-la comme argument de build.
-
-## Structure du dépôt
+## Structure
 
 ```text
-apps/
-  web/                 Site Next.js, routes API et endpoint MCP HTTP
-packages/
-  catalog/             Données documentaires partagées
-  mcp/                 Fabrique du serveur MCP et entrée STDIO
-scripts/
-  validate-catalog.ts  Vérifications de cohérence éditoriale
+apps/web/                 Site Next.js en export statique
+  app/                    Pages, sitemap et robots
+  components/             Interface du musée
+  public/data/             Catalogue JSON généré au build
+packages/catalog/         Source de vérité documentaire
+packages/mcp/             Serveur MCP et entrée STDIO
+scripts/                  Validation et export JSON
+.gitlab-ci.yml            Pipeline GitLab Pages
 ```
 
 ## Méthode documentaire
 
-Chaque fiche contient :
-
-- un jalon de date explicite (qui peut être une présentation, publication, autorisation ou commercialisation) ;
-- la nature du jalon, le domaine et le statut de maturité ;
-- le contexte, le principe de fonctionnement, les applications, les limites et les perspectives ;
-- au moins une source accessible directement.
-
-Les dates de présentation, de découverte scientifique, de première démonstration, d'autorisation et de diffusion ne sont pas interchangeables. Le site conserve un libellé de date pour préciser le jalon retenu. Les projections sont filtrées à part et accompagnées d'un niveau de confiance et d'un avertissement visible.
-
-## Pistes pour la suite
-
-- Enrichir les fiches historiques avec plus de sources primaires, DOI, brevets et crédits iconographiques.
-- Ajouter un processus éditorial avec révision scientifique et historique.
-- Ajouter un stockage PostgreSQL/CMS pour les contributions et mises à jour régulières.
-- Ajouter une véritable scène 3D manipulable (Three.js) et des modèles 3D dont les droits sont vérifiés.
-- Ajouter des tests d'intégration MCP avec MCP Inspector et des tests de bout en bout du site.
-- Ajouter un mécanisme d'authentification OAuth si le serveur MCP doit être utilisé par un service tiers à large échelle.
-
-## Références techniques
-
-- [Documentation Next.js App Router](https://nextjs.org/docs/app)
-- [Documentation MCP TypeScript SDK v2](https://ts.sdk.modelcontextprotocol.io/v2/)
-- [MCP TypeScript SDK – Streamable HTTP](https://ts.sdk.modelcontextprotocol.io/v2/serving/http)
-- [MCP TypeScript SDK – STDIO](https://ts.sdk.modelcontextprotocol.io/v2/serving/stdio)
+Chaque fiche contient un jalon de date explicite, sa nature, son domaine, son statut de maturité, le contexte, le fonctionnement, les applications, les limites, les perspectives et au moins une source. Les projections 2027–2046 sont signalées comme hypothèses.

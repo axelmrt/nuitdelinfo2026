@@ -10,10 +10,10 @@
   "scripts": {
     "dev": "npm run dev -w @museum/web",
     "build": "npm run build -w @museum/web",
-    "start": "npm run start -w @museum/web",
     "mcp:stdio": "tsx packages/mcp/src/stdio.ts",
     "typecheck": "tsc --noEmit -p apps/web/tsconfig.json && tsc --noEmit -p packages/mcp/tsconfig.json",
-    "validate:catalog": "tsx scripts/validate-catalog.ts"
+    "validate:catalog": "tsx scripts/validate-catalog.ts",
+    "export:catalog": "tsx scripts/export-catalog.ts"
   },
   "engines": {
     "node": ">=20.9.0"

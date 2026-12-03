@@ -6,3 +6,6 @@ dist
 .env.local
 .DS_Store
 *.log
+apps/web/out/
+apps/web/public/data/inventions.json
+.npm/

@@ -2,7 +2,7 @@
 
 Musée numérique francophone consacré aux grandes innovations de 2006 à 2026 et aux scénarios technologiques possibles jusqu'en 2046. Le dépôt contient le site statique, le catalogue documentaire et un serveur MCP local (STDIO).
 
-> Important : GitLab Pages héberge des fichiers statiques. Le site publié fonctionne sans serveur Node.js. Le MCP distant Streamable HTTP est hébergé séparément sur Cloudflare Workers ; il lit le catalogue JSON publié par GitLab Pages.
+> Important : GitLab Pages héberge des fichiers statiques. Le site publié fonctionne sans serveur Node.js. Le MCP distant Streamable HTTP et les API dynamiques ne peuvent pas être exécutés par GitLab Pages. Pour un endpoint MCP distant, il faudra héberger séparément le processus MCP sur une plateforme compatible Node.js ou conteneurs.
 
 ## Contenu
 
@@ -106,7 +106,7 @@ Exemple de configuration générique :
 
 ### MCP distant Streamable HTTP
 
-GitLab Pages ne peut pas héberger `/mcp`. Le serveur distant Streamable HTTP se trouve dans `apps/mcp-worker/` et se déploie séparément sur Cloudflare Workers. Ne configurez pas un client distant avec l’URL GitLab Pages : utilisez l’URL `*.workers.dev` fournie après le déploiement, suivie de `/mcp`.
+GitLab Pages ne peut pas héberger `/mcp` : ce endpoint doit rester dans un processus serveur Node.js actif. Le code du serveur MCP et ses outils sont conservés dans `packages/mcp/`, mais son déploiement distant nécessite une cible d'hébergement supplémentaire. Ne configurez pas un client distant avec l'URL GitLab Pages en supposant qu'elle fournisse un endpoint MCP.
 
 ## Outils MCP locaux
 
@@ -138,18 +138,3 @@ scripts/                  Validation et export JSON
 ## Méthode documentaire
 
 Chaque fiche contient un jalon de date explicite, sa nature, son domaine, son statut de maturité, le contexte, le fonctionnement, les applications, les limites, les perspectives et au moins une source. Les projections 2027–2046 sont signalées comme hypothèses.
-
-## Serveur MCP distant pour le défi « IA qu'à demander »
-
-Le dossier `apps/mcp-worker/` contient un serveur MCP Streamable HTTP déployable sur Cloudflare Workers. Il lit le catalogue public de GitLab Pages à `https://nuitdelinfo-7f1d4a.pages.unistra.fr/data/inventions.json` : les outils distants interrogent donc les données réellement exposées par le site, et non une démo séparée.
-
-Le endpoint public `/mcp` permet de rechercher, consulter, comparer et explorer les inventions, ainsi que de composer une visite guidée. Le endpoint protégé `/mcp-admin` ajoute `proposer_invention_a_moderer`, qui crée une issue GitLab après authentification Bearer et confirmation explicite ; l'invention n'est jamais publiée automatiquement.
-
-Voir [`apps/mcp-worker/README.md`](apps/mcp-worker/README.md) pour le développement local, les secrets Cloudflare, le déploiement CI/CD, la connexion d'un client MCP et la démo du défi.
-
-
-## Visuels des inventions
-
-Chaque fiche possède une requête de recherche visuelle (`imageSearchTerms`). À l’affichage, le site interroge l’API de Wikimedia Commons à la demande (chargement différé et deux requêtes simultanées maximum), puis affiche une miniature accompagnée d’un lien vers la page du fichier, son auteur et sa licence lorsque ces métadonnées sont disponibles. Les visuels ne sont pas copiés ni hébergés par le musée : ils restent servis par Wikimedia Commons. Les images des projections futures représentent des technologies précurseurs ou des concepts, et ne prouvent pas que le scénario annoncé se réalisera.
-
-L’API Commons peut ne pas trouver de résultat approprié pour certains sujets. Dans ce cas, la fiche affiche un lien de recherche manuelle. Vérifier la pertinence et les conditions de réutilisation de chaque fichier avant toute diffusion hors du site. La documentation Wikimedia recommande de limiter les requêtes simultanées et d’afficher les crédits et licences fournis par les métadonnées.

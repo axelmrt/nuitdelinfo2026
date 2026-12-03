@@ -1,0 +1,12 @@
+{
+  "name": "@museum/mcp",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/server.ts" },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.4.0",
+    "@museum/catalog": "*",
+    "zod": "^4.1.12"
+  }
+}

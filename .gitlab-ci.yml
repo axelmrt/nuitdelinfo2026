@@ -18,25 +18,19 @@ deploy-pages:
     - npm --version
     - npm config set cache "$CI_PROJECT_DIR/.npm"
     - npm install --no-audit --no-fund
-
-    # Vérification du catalogue et du code du site.
     - npm run validate:catalog
     - npm run typecheck
     - npm run export:catalog
 
-    # GitLab Pages ne lance pas de serveur Node.js.
-    # On retire donc les anciens endpoints API/MCP du build statique.
-    # Le catalogue est fourni comme JSON statique dans public/data/inventions.json.
+    # GitLab Pages ne sert que des fichiers statiques.
     - rm -rf apps/web/app/api apps/web/app/mcp
 
-    # Configuration du chemin public GitLab Pages.
     - |
       if [ -z "${NEXT_BASE_PATH+x}" ]; then
         if [ -n "${CI_PAGES_URL:-}" ]; then
           export NEXT_BASE_PATH="$(node -e 'const p = new URL(process.env.CI_PAGES_URL).pathname.replace(/\/+$/, ""); process.stdout.write(p === "/" ? "" : p)')"
         else
           export NEXT_BASE_PATH=""
-          echo "AVERTISSEMENT : CI_PAGES_URL absent ; NEXT_BASE_PATH vide."
         fi
       fi
 
@@ -46,17 +40,18 @@ deploy-pages:
 
       echo "NEXT_BASE_PATH='${NEXT_BASE_PATH}'"
       echo "NEXT_PUBLIC_SITE_URL='${NEXT_PUBLIC_SITE_URL:-non défini}'"
-
-      # Construction Next.js en export statique.
       npm run build -w @museum/web
 
-    # Vérification et préparation des fichiers de publication.
     - test -s apps/web/out/index.html
+    - test -s apps/web/out/robots.txt
+    - test -s apps/web/out/sitemap.xml
     - rm -rf public
     - mkdir -p public
     - cp -R apps/web/out/. public/
     - test -s public/index.html
     - test -s public/data/inventions.json
+    - test -s public/robots.txt
+    - test -s public/sitemap.xml
     - echo "Publication prête : $(find public -type f | wc -l) fichiers."
 
   pages:

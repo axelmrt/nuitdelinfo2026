@@ -1,140 +1,149 @@
-# Musée des Inventions — 2006 à 2046
+# 🏛️ Musée des Inventions — 2006 à 2046
 
-Musée numérique francophone consacré aux grandes innovations de 2006 à 2026 et aux scénarios technologiques possibles jusqu'en 2046. Le dépôt contient le site statique, le catalogue documentaire et un serveur MCP local (STDIO).
+> Projet réalisé **seul** en une nuit lors de la **Nuit de l'Info 2026**.
 
-> Important : GitLab Pages héberge des fichiers statiques. Le site publié fonctionne sans serveur Node.js. Le MCP distant Streamable HTTP et les API dynamiques ne peuvent pas être exécutés par GitLab Pages. Pour un endpoint MCP distant, il faudra héberger séparément le processus MCP sur une plateforme compatible Node.js ou conteneurs.
+🔗 **Visiter le musée : [nuitdelinfo-7f1d4a.pages.unistra.fr](https://nuitdelinfo-7f1d4a.pages.unistra.fr/)**
 
-## Contenu
+![Aperçu du Musée des Inventions](docs/screenshot.png)
 
-- **Site web statique** — Next.js App Router exporté en HTML/CSS/JavaScript : galeries, recherche locale, filtres, fiches, comparateur, frise interactive, visites guidées, quiz et documentation IA.
-- **Catalogue unique** — 33 fiches structurées dans `packages/catalog/src/index.ts`.
-- **Catalogue JSON public** — généré dans `apps/web/public/data/inventions.json`, consultable à `/data/inventions.json`.
-- **MCP local** — serveur STDIO démarré par `npm run mcp:stdio`.
-- **Documentation** — page `/mcp-guide/` expliquant le catalogue public et la connexion MCP locale.
+![Next.js](https://img.shields.io/badge/Next.js-black?logo=next.js)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![MCP](https://img.shields.io/badge/MCP-serveur%20STDIO-6E56CF)
+![GitLab CI](https://img.shields.io/badge/GitLab%20CI-FC6D26?logo=gitlab&logoColor=white)
 
-## Prérequis
+---
 
-- Node.js 20.9 ou supérieur (Node.js 22 ou 24 recommandé).
-- npm.
+## 🎯 Le projet
 
-## Démarrage local
+Le thème de la Nuit de l'Info 2026 était de créer un **musée numérique des meilleures inventions de 2006 à 2046**. Il devait réunir les grandes innovations des vingt dernières années et des inventions qui pourraient voir le jour dans les vingt prochaines.
 
-Depuis la racine du dépôt :
+J'ai relevé deux défis :
 
-```bash
-npm install
-npm run dev
-```
+- **Le défi principal** : réaliser un site complet et cohérent avec le thème du musée.
+- **Le défi MCP** : permettre de **visiter le musée avec une IA** grâce à un serveur MCP (*Model Context Protocol*). Un assistant IA peut ainsi rechercher des inventions, consulter les fiches, comparer des innovations ou composer une visite guidée.
 
-Ouvrir `http://localhost:3000`.
+## ✨ Fonctionnalités
 
-Commandes utiles :
+- 🖼️ **Galeries thématiques** avec recherche locale et filtres
+- 📜 **33 fiches détaillées** : contexte, fonctionnement, applications, limites, perspectives et sources
+- ⏳ **Frise chronologique interactive** de 2006 à 2046
+- ⚖️ **Comparateur** de deux ou trois inventions
+- 🧭 **Visites guidées** et **quiz**
+- 🔮 **Scénarios prospectifs 2027–2046**, clairement signalés comme hypothèses
+- 🤖 **Serveur MCP** pour explorer le musée depuis un assistant IA
+- 📦 **Catalogue JSON public** accessible à `/data/inventions.json`
 
-```bash
-npm run validate:catalog  # vérifie le catalogue
-npm run typecheck         # vérifie les types TypeScript
-npm run export:catalog    # génère le JSON statique
-npm run build -w @museum/web  # génère l'export statique Next.js dans apps/web/out
-npm run mcp:stdio         # démarre le serveur MCP local
-```
+## 🤖 Visiter le musée avec une IA (MCP)
 
-## Déploiement GitLab Pages
+Le serveur MCP expose 9 outils en **lecture seule** :
 
-Le dépôt contient un `.gitlab-ci.yml` qui :
+| Outil | Rôle |
+|---|---|
+| `search_inventions` | Recherche par texte, galerie et période |
+| `get_invention` | Lit une fiche complète |
+| `list_inventions` | Liste filtrée et paginée |
+| `get_timeline` | Parcourt la chronologie |
+| `compare_inventions` | Compare deux ou trois inventions |
+| `list_categories` | Liste les galeries |
+| `get_sources` | Retourne les références |
+| `explore_future` | Parcourt les scénarios prospectifs |
+| `create_museum_tour` | Compose un parcours de visite |
 
-1. installe les dépendances ;
-2. vérifie le catalogue et les types ;
-3. génère `apps/web/public/data/inventions.json` ;
-4. construit Next.js en mode `output: export` ;
-5. copie le dossier `apps/web/out/` dans `public/` ;
-6. publie `public/` avec GitLab Pages lorsque la branche par défaut est mise à jour.
-
-### Réglages GitLab
-
-1. Dans **Settings → General → Visibility, project features, permissions**, activez **Pages** si ce n'est pas déjà fait.
-2. Vérifiez qu'un GitLab Runner est disponible pour le projet.
-3. Ajoutez le fichier `.gitlab-ci.yml` à la racine et poussez sur la branche par défaut.
-4. Consultez **Deploy → Pages** pour obtenir l'URL publique.
-
-Le pipeline déduit automatiquement le sous-chemin de `CI_PAGES_URL`. Cela fonctionne aussi bien lorsque GitLab sert le site à la racine d'un domaine Pages unique que lorsqu'il utilise un chemin de projet.
-
-Variables facultatives dans **Settings → CI/CD → Variables** :
-
-- `NEXT_BASE_PATH` : pour forcer manuellement le préfixe d'URL, par exemple `/mon-projet`. Laisser non défini pour utiliser le chemin déduit de `CI_PAGES_URL`.
-- `NEXT_PUBLIC_SITE_URL` : URL canonique publique personnalisée (utile si un domaine personnalisé est configuré). Si absente, le pipeline utilise `CI_PAGES_URL`.
-
-GitLab Pages doit recevoir un fichier `index.html` à la racine du dossier publié. Le pipeline vérifie sa présence avant de publier.
-
-## Accès aux données et à l'IA
-
-### Catalogue public
-
-Après publication :
-
-```text
-https://VOTRE-SITE-PAGES/data/inventions.json
-```
-
-Ce fichier est un instantané statique du catalogue au moment du build. Les recherches et filtres du site s'exécutent côté navigateur à partir des données intégrées dans l'application.
-
-### Serveur MCP local (STDIO)
-
-Le serveur MCP peut être utilisé par un client qui lance un processus local sur la même machine :
+### Connexion à un client MCP (local, STDIO)
 
 ```bash
 npm install
 npm run mcp:stdio
 ```
 
-Exemple de configuration générique :
+Exemple de configuration :
 
 ```json
 {
   "mcpServers": {
     "musee-des-inventions": {
       "command": "npm",
-      "args": [
-        "run",
-        "mcp:stdio",
-        "--prefix",
-        "/chemin/absolu/vers/inventions-museum"
-      ]
+      "args": ["run", "mcp:stdio", "--prefix", "/chemin/absolu/vers/nuitdelinfo2026"]
     }
   }
 }
 ```
 
-### MCP distant Streamable HTTP
+> ℹ️ Le site est hébergé sur GitLab Pages, qui ne sert que des fichiers statiques. Le serveur MCP fonctionne donc **en local**. Pour un endpoint MCP distant (Streamable HTTP), il faudrait héberger `packages/mcp/` sur une plateforme compatible Node.js ou conteneurs.
 
-GitLab Pages ne peut pas héberger `/mcp` : ce endpoint doit rester dans un processus serveur Node.js actif. Le code du serveur MCP et ses outils sont conservés dans `packages/mcp/`, mais son déploiement distant nécessite une cible d'hébergement supplémentaire. Ne configurez pas un client distant avec l'URL GitLab Pages en supposant qu'elle fournisse un endpoint MCP.
+## 🛠️ Stack technique
 
-## Outils MCP locaux
+- **Next.js** (App Router, export statique) et **TypeScript**
+- **Monorepo npm workspaces** : `apps/` et `packages/`
+- **Model Context Protocol** : serveur STDIO
+- **GitLab CI/CD** et **GitLab Pages** pour le déploiement
 
-- `search_inventions` — recherche par texte, galerie et période ;
-- `get_invention` — lit une fiche complète ;
-- `list_inventions` — liste filtrée et paginée ;
-- `get_timeline` — parcourt la chronologie ;
-- `compare_inventions` — compare deux ou trois inventions ;
-- `list_categories` — liste les galeries ;
-- `get_sources` — retourne les références ;
-- `explore_future` — parcourt les scénarios prospectifs ;
-- `create_museum_tour` — compose un parcours de visite.
+## 🚀 Démarrage rapide
 
-Les outils MCP sont en lecture seule.
+**Prérequis :** Node.js 20.9 ou supérieur (22 ou 24 recommandé) et npm.
 
-## Structure
-
-```text
-apps/web/                 Site Next.js en export statique
-  app/                    Pages, sitemap et robots
-  components/             Interface du musée
-  public/data/             Catalogue JSON généré au build
-packages/catalog/         Source de vérité documentaire
-packages/mcp/             Serveur MCP et entrée STDIO
-scripts/                  Validation et export JSON
-.gitlab-ci.yml            Pipeline GitLab Pages
+```bash
+npm install
+npm run dev
 ```
 
-## Méthode documentaire
+Puis ouvrir [http://localhost:3000](http://localhost:3000).
 
-Chaque fiche contient un jalon de date explicite, sa nature, son domaine, son statut de maturité, le contexte, le fonctionnement, les applications, les limites, les perspectives et au moins une source. Les projections 2027–2046 sont signalées comme hypothèses.
+| Commande | Rôle |
+|---|---|
+| `npm run validate:catalog` | Vérifie le catalogue |
+| `npm run typecheck` | Vérifie les types TypeScript |
+| `npm run export:catalog` | Génère le JSON statique |
+| `npm run build -w @museum/web` | Génère l'export statique dans `apps/web/out` |
+| `npm run mcp:stdio` | Démarre le serveur MCP local |
+
+## 📁 Structure
+
+```text
+apps/web/              Site Next.js en export statique
+  app/                 Pages, sitemap et robots
+  components/          Interface du musée
+  public/data/         Catalogue JSON généré au build
+packages/catalog/      Source de vérité documentaire (fiches)
+packages/mcp/          Serveur MCP et entrée STDIO
+scripts/               Validation et export du catalogue
+docs/                  Documentation et captures
+.gitlab-ci.yml         Pipeline de déploiement GitLab Pages
+```
+
+Le catalogue (`packages/catalog`) est l'**unique source de données**. Le site et le serveur MCP l'utilisent tous les deux, ce qui évite toute duplication.
+
+## 📚 Méthode documentaire
+
+Chaque fiche contient une date clé, sa nature, son domaine, son niveau de maturité, son contexte, son fonctionnement, ses applications, ses limites, ses perspectives et **au moins une source**. Les projections 2027–2046 sont explicitement présentées comme des **hypothèses**.
+
+## 🔄 Déploiement
+
+Le développement et la CI se font sur **GitLab Unistra**. Ce dépôt GitHub en est un **miroir**, donc le fichier `.gitlab-ci.yml` ne s'exécute pas ici.
+
+À chaque push sur la branche par défaut, le pipeline GitLab :
+
+1. installe les dépendances ;
+2. vérifie le catalogue et les types ;
+3. génère `inventions.json` ;
+4. construit le site Next.js en mode `output: export` ;
+5. vérifie la présence de `index.html` et publie sur GitLab Pages.
+
+<details>
+<summary>Variables CI facultatives</summary>
+
+- `NEXT_BASE_PATH` : force le préfixe d'URL (par exemple `/mon-projet`). Par défaut, il est déduit de `CI_PAGES_URL`.
+- `NEXT_PUBLIC_SITE_URL` : URL canonique personnalisée (domaine personnalisé). Par défaut, c'est `CI_PAGES_URL`.
+
+</details>
+
+## 👤 Auteur
+
+**Axel M.** — projet réalisé en solo : conception, développement, contenu documentaire et serveur MCP.
+
+[GitHub](https://github.com/axelmrt)
+
+## 📄 Licence
+
+Distribué sous licence MIT. Voir le fichier [LICENSE](LICENSE).
+
